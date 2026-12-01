@@ -237,7 +237,7 @@ export const vehicleServiceController = {
       const { id } = req.params;
       const {
         service_date, next_service_date, odometer_km, service_type,
-        labour_cost, notes, status, items,
+        labour_cost, notes, status, items, service_center_id,
       } = req.body;
 
       const existing = await prisma.vehicleService.findUnique({ where: { id } });
@@ -262,6 +262,7 @@ export const vehicleServiceController = {
           total_cost: new Prisma.Decimal(totalCost),
           notes: notes ?? null,
           status: status ?? undefined,
+          service_center_id: service_center_id ?? undefined,
           updated_at: new Date(),
           items: {
             create: (items ?? []).map((item: {
