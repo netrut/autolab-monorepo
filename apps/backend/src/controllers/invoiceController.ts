@@ -50,10 +50,16 @@ export const invoiceController = {
         return res.status(404).json({ error: 'Service record not found' });
       }
 
-      // Generate invoice number: INV-<year>-<seq>
+      // Generate invoice number: <PREFIX>-<year>-<seq> (per centre)
       const year = new Date().getFullYear();
-      const count = await prisma.invoice.count();
-      const invoiceNumber = `INV-${year}-${String(count + 1001).padStart(4, '0')}`;
+      const centreId = service.service_center_id;
+      let prefix = 'INV';
+      if (centreId) {
+        const centre = await prisma.serviceCenter.findUnique({ where: { id: centreId }, select: { name: true } });
+        if (centre) prefix = centre.name.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 3);
+      }
+      const count = await prisma.invoice.count({ where: centreId ? { service_center_id: centreId } : {} });
+      const invoiceNumber = `${prefix}-${year}-${String(count + 1).padStart(4, '0')}`;
 
       const itemsCost = service.items.reduce(
         (sum, i) => sum + Number(i.cost ?? 0), 0
@@ -64,6 +70,7 @@ export const invoiceController = {
           service_id,
           vehicle_id: service.vehicle_id,
           user_id: req.user!.userId,
+          service_center_id: centreId ?? null,
           invoice_number: invoiceNumber,
           service_date: service.service_date,
           total_cost: new Prisma.Decimal(Number(service.total_cost ?? 0)),

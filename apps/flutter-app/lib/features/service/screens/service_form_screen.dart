@@ -46,6 +46,7 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
   // 4.1 — service centre + submitted-by info
   String? _centreName;
   String? _submittedBy;
+  String? _centreId;
 
   @override
   void initState() {
@@ -63,6 +64,7 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
       final prefs = await SharedPreferences.getInstance();
       final scId = prefs.getString('service_center_id');
       if (scId != null && scId.isNotEmpty) {
+        _centreId = scId;
         final res = await ApiClient().get('/api/service-centers/$scId');
         final center = ServiceCenterModel.fromJson(
             res.data as Map<String, dynamic>);
@@ -143,6 +145,7 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
       'labour_cost': _labourCost,
       'notes': _notesCtrl.text,
       'status': status,
+      if (_centreId != null) 'service_center_id': _centreId,
       'items': _items.map((i) => i.toJson()).toList(),
     };
 

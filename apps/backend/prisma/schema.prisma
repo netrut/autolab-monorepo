@@ -291,6 +291,7 @@ model VehicleService {
   id                String        @id @default(uuid())
   vehicle_id        String
   user_id           String
+  service_center_id String?       @db.VarChar(255)
   service_date      DateTime      @db.Timestamp(6)
   next_service_date DateTime?     @db.Timestamp(6)  // mechanic sets next due date
   odometer_km       Decimal?      @db.Decimal(10, 2) // km reading at service time

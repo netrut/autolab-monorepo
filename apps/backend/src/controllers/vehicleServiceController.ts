@@ -169,7 +169,7 @@ export const vehicleServiceController = {
     try {
       const {
         vehicle_id, service_date, next_service_date, odometer_km,
-        service_type, labour_cost, notes, status, items,
+        service_type, labour_cost, notes, status, items, service_center_id,
       } = req.body;
 
       const userId = req.user?.userId ?? req.body.user_id;
@@ -187,6 +187,7 @@ export const vehicleServiceController = {
         data: {
           vehicle_id,
           user_id: userId,
+          service_center_id: service_center_id ?? null,
           service_date: new Date(service_date),
           next_service_date: next_service_date ? new Date(next_service_date) : null,
           odometer_km: odometer_km ? new Prisma.Decimal(odometer_km) : null,

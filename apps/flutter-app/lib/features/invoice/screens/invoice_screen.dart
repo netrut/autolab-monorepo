@@ -56,6 +56,9 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
     final svc = inv.service;
     final options = context.read<OptionsProvider>();
 
+    final regular = await PdfGoogleFonts.notoSansRegular();
+    final bold = await PdfGoogleFonts.notoSansBold();
+
     final doc = pw.Document();
     doc.addPage(pw.Page(
       pageFormat: PdfPageFormat.a4,
@@ -73,9 +76,9 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                   children: [
                     pw.Text('AUTOLAB',
                         style: pw.TextStyle(
-                            fontSize: 22, fontWeight: pw.FontWeight.bold)),
+                            font: bold, fontSize: 22, fontWeight: pw.FontWeight.bold)),
                     pw.Text(options.serviceCentreName,
-                        style: const pw.TextStyle(fontSize: 11)),
+                        style: pw.TextStyle(font: regular, fontSize: 11)),
                   ],
                 ),
                 pw.Column(
@@ -83,11 +86,11 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                   children: [
                     pw.Text('INVOICE',
                         style: pw.TextStyle(
-                            fontSize: 18, fontWeight: pw.FontWeight.bold)),
+                            font: bold, fontSize: 18, fontWeight: pw.FontWeight.bold)),
                     pw.Text(inv.invoiceNumber,
-                        style: const pw.TextStyle(fontSize: 11)),
+                        style: pw.TextStyle(font: regular, fontSize: 11)),
                     pw.Text(DateFormat('dd MMM yyyy').format(inv.serviceDate),
-                        style: const pw.TextStyle(fontSize: 11)),
+                        style: pw.TextStyle(font: regular, fontSize: 11)),
                   ],
                 ),
               ],
@@ -100,18 +103,18 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
             if (svc != null) ...[
               pw.Text('Vehicle Details',
                   style: pw.TextStyle(
-                      fontSize: 13, fontWeight: pw.FontWeight.bold)),
+                      font: bold, fontSize: 13, fontWeight: pw.FontWeight.bold)),
               pw.SizedBox(height: 6),
               pw.Text(
                   '${svc.vehicleBrand ?? ''} ${svc.vehicleModel ?? ''}'
                   '${svc.registrationNumber != null ? ' — ${svc.registrationNumber}' : ''}',
-                  style: const pw.TextStyle(fontSize: 11)),
+                  style: pw.TextStyle(font: regular, fontSize: 11)),
               pw.Text(
                   'Service Type: ${svc.serviceType[0].toUpperCase()}${svc.serviceType.substring(1)}',
-                  style: const pw.TextStyle(fontSize: 11)),
+                  style: pw.TextStyle(font: regular, fontSize: 11)),
               if (svc.odometerKm != null)
                 pw.Text('Odometer: ${svc.odometerKm!.toStringAsFixed(0)} km',
-                    style: const pw.TextStyle(fontSize: 11)),
+                    style: pw.TextStyle(font: regular, fontSize: 11)),
               pw.SizedBox(height: 12),
             ],
 
@@ -119,7 +122,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
             if (svc != null && svc.items.isNotEmpty) ...[
               pw.Text('Service Items',
                   style: pw.TextStyle(
-                      fontSize: 13, fontWeight: pw.FontWeight.bold)),
+                      font: bold, fontSize: 13, fontWeight: pw.FontWeight.bold)),
               pw.SizedBox(height: 6),
               pw.Table(
                 border:
@@ -134,15 +137,15 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                     decoration:
                         const pw.BoxDecoration(color: PdfColors.grey200),
                     children: [
-                      _cell('Item', bold: true),
-                      _cell('Status', bold: true),
-                      _cell('Cost (₹)', bold: true, right: true),
+                      _cell('Item', font: bold, isBold: true),
+                      _cell('Status', font: bold, isBold: true),
+                      _cell('Cost (₹)', font: bold, isBold: true, right: true),
                     ],
                   ),
                   ...svc.items.map((item) => pw.TableRow(children: [
-                        _cell(item.itemName),
-                        _cell(item.status),
-                        _cell('₹${item.cost.toStringAsFixed(0)}', right: true),
+                        _cell(item.itemName, font: regular),
+                        _cell(item.status, font: regular),
+                        _cell('₹${item.cost.toStringAsFixed(0)}', font: regular, right: true),
                       ])),
                 ],
               ),
@@ -157,12 +160,12 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                 child: pw.Column(
                   children: [
                     _summaryRow('Items Subtotal',
-                        '₹${inv.itemsCost.toStringAsFixed(0)}'),
+                        '₹${inv.itemsCost.toStringAsFixed(0)}', font: regular),
                     _summaryRow(
-                        'Labour', '₹${inv.labourCost.toStringAsFixed(0)}'),
+                        'Labour', '₹${inv.labourCost.toStringAsFixed(0)}', font: regular),
                     pw.Divider(),
                     _summaryRow('TOTAL', '₹${inv.totalCost.toStringAsFixed(0)}',
-                        bold: true),
+                        font: bold, isBold: true),
                   ],
                 ),
               ),
@@ -173,6 +176,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
             pw.SizedBox(height: 6),
             pw.Text(inv.footerText ?? options.invoiceFooterText,
                 style: pw.TextStyle(
+                    font: regular,
                     fontSize: 10,
                     fontStyle: pw.FontStyle.italic,
                     color: PdfColors.grey600)),
@@ -185,29 +189,34 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
         onLayout: (_) async => doc.save(), name: '${inv.invoiceNumber}.pdf');
   }
 
-  pw.Widget _cell(String text, {bool bold = false, bool right = false}) {
+  pw.Widget _cell(String text,
+      {required pw.Font font, bool isBold = false, bool right = false}) {
     return pw.Padding(
       padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       child: pw.Text(text,
           textAlign: right ? pw.TextAlign.right : pw.TextAlign.left,
           style: pw.TextStyle(
+              font: font,
               fontSize: 10,
-              fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal)),
+              fontWeight: isBold ? pw.FontWeight.bold : pw.FontWeight.normal)),
     );
   }
 
-  pw.Widget _summaryRow(String label, String value, {bool bold = false}) {
+  pw.Widget _summaryRow(String label, String value,
+      {required pw.Font font, bool isBold = false}) {
     return pw.Row(
       mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
       children: [
         pw.Text(label,
             style: pw.TextStyle(
+                font: font,
                 fontSize: 11,
-                fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal)),
+                fontWeight: isBold ? pw.FontWeight.bold : pw.FontWeight.normal)),
         pw.Text(value,
             style: pw.TextStyle(
+                font: font,
                 fontSize: 11,
-                fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal)),
+                fontWeight: isBold ? pw.FontWeight.bold : pw.FontWeight.normal)),
       ],
     );
   }
