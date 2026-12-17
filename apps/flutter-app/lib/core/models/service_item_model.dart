@@ -3,6 +3,7 @@ class ServiceItemModel {
   final String serviceId;
   final String itemName;
   final String status;
+  final int quantity;
   final double cost;
   final String? notes;
   final DateTime? expiryDate;
@@ -13,6 +14,7 @@ class ServiceItemModel {
     required this.serviceId,
     required this.itemName,
     required this.status,
+    this.quantity = 1,
     required this.cost,
     this.notes,
     this.expiryDate,
@@ -24,6 +26,7 @@ class ServiceItemModel {
         serviceId: json['service_id'] as String,
         itemName: json['item_name'] as String,
         status: json['status'] as String,
+        quantity: (json['quantity'] as int?) ?? 1,
         cost: double.tryParse(json['cost']?.toString() ?? '0') ?? 0,
         notes: json['notes'] as String?,
         expiryDate: json['expiry_date'] != null
@@ -37,6 +40,7 @@ class ServiceItemModel {
   Map<String, dynamic> toJson() => {
         'item_name': itemName,
         'status': status,
+        'quantity': quantity,
         'cost': cost,
         if (notes != null) 'notes': notes,
         if (expiryDate != null) 'expiry_date': expiryDate!.toIso8601String(),
@@ -45,6 +49,7 @@ class ServiceItemModel {
   ServiceItemModel copyWith({
     String? itemName,
     String? status,
+    int? quantity,
     double? cost,
     String? notes,
     DateTime? expiryDate,
@@ -54,6 +59,7 @@ class ServiceItemModel {
         serviceId: serviceId,
         itemName: itemName ?? this.itemName,
         status: status ?? this.status,
+        quantity: quantity ?? this.quantity,
         cost: cost ?? this.cost,
         notes: notes ?? this.notes,
         expiryDate: expiryDate ?? this.expiryDate,
@@ -76,6 +82,7 @@ class ServiceItemModel {
 class ServiceItemInput {
   final String itemName;
   final String status;
+  final int quantity;
   final double cost;
   final String? notes;
   final DateTime? expiryDate;
@@ -83,6 +90,7 @@ class ServiceItemInput {
   ServiceItemInput({
     required this.itemName,
     required this.status,
+    this.quantity = 1,
     this.cost = 0,
     this.notes,
     this.expiryDate,
@@ -91,6 +99,7 @@ class ServiceItemInput {
   Map<String, dynamic> toJson() => {
         'item_name': itemName,
         'status': status,
+        'quantity': quantity,
         'cost': cost,
         if (notes != null && notes!.isNotEmpty) 'notes': notes,
         if (expiryDate != null) 'expiry_date': expiryDate!.toIso8601String(),
@@ -99,6 +108,7 @@ class ServiceItemInput {
   ServiceItemInput copyWith({
     String? itemName,
     String? status,
+    int? quantity,
     double? cost,
     String? notes,
     DateTime? expiryDate,
@@ -106,6 +116,7 @@ class ServiceItemInput {
       ServiceItemInput(
         itemName: itemName ?? this.itemName,
         status: status ?? this.status,
+        quantity: quantity ?? this.quantity,
         cost: cost ?? this.cost,
         notes: notes ?? this.notes,
         expiryDate: expiryDate ?? this.expiryDate,

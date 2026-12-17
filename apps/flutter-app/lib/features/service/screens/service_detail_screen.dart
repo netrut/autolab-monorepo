@@ -158,6 +158,10 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
                           Row(
                             children: [
                               _statusBadge(item.status),
+                              if (item.quantity > 1) ...[
+                                const SizedBox(width: 6),
+                                Text('x${item.quantity}', style: GoogleFonts.poppins(fontSize: 11, color: Colors.grey[600])),
+                              ],
                               if (item.notes != null && item.notes!.isNotEmpty) ...[
                                 const SizedBox(width: 8),
                                 Flexible(child: Text(item.notes!, style: GoogleFonts.poppins(fontSize: 11, color: Colors.grey[500]), overflow: TextOverflow.ellipsis)),
@@ -172,7 +176,7 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
                         ],
                       ),
                     ),
-                    Text('₹${item.cost.toStringAsFixed(0)}', style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w700)),
+                    Text('₹${(item.quantity * item.cost).toStringAsFixed(0)}', style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w700)),
                   ],
                 ),
               ),
@@ -183,7 +187,7 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
           _sectionTitle('Cost Breakdown'),
           const SizedBox(height: 8),
           _card([
-            _metaRow('Items Subtotal', '₹${s.items.fold<double>(0, (sum, i) => sum + i.cost).toStringAsFixed(0)}'),
+            _metaRow('Items Subtotal', '₹${s.items.fold<double>(0, (sum, i) => sum + (i.quantity * i.cost)).toStringAsFixed(0)}'),
             _metaRow('Labour', '₹${s.labourCost.toStringAsFixed(0)}'),
             const Divider(),
             Row(

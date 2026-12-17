@@ -36,6 +36,11 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
   final _notesCtrl = TextEditingController();
   String _status = 'completed';
 
+  // Discount + payment status
+  String _discountType = 'amount'; // 'amount' | 'percent'
+  final _discountCtrl = TextEditingController(text: '0');
+  String _paymentStatus = 'unpaid';
+
   // Dynamic items
   final List<ServiceItemInput> _items = [];
 
@@ -107,6 +112,7 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
         _items.addAll(record.items.map((i) => ServiceItemInput(
               itemName: i.itemName,
               status: i.status,
+              quantity: i.quantity,
               cost: i.cost,
               notes: i.notes,
               expiryDate: i.expiryDate,
@@ -117,15 +123,23 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
     setState(() => _loading = false);
   }
 
-  double get _itemsTotal => _items.fold(0, (s, i) => s + i.cost);
+  double get _itemsTotal => _items.fold(0, (s, i) => s + (i.quantity * i.cost));
   double get _labourCost => double.tryParse(_labourCostCtrl.text) ?? 0;
-  double get _totalCost => _itemsTotal + _labourCost;
+  double get _discountValue => double.tryParse(_discountCtrl.text) ?? 0;
+  double get _discountAmount {
+    final subtotal = _itemsTotal + _labourCost;
+    return _discountType == 'percent'
+        ? (subtotal * _discountValue / 100)
+        : _discountValue;
+  }
+  double get _totalCost => (_itemsTotal + _labourCost - _discountAmount).clamp(0, double.infinity);
 
   @override
   void dispose() {
     _odometerCtrl.dispose();
     _labourCostCtrl.dispose();
     _notesCtrl.dispose();
+    _discountCtrl.dispose();
     super.dispose();
   }
 
@@ -329,21 +343,17 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
   }
 
   Future<void> _generateInvoice() async {
-    final serviceId = _existingRecord?.id ?? widget.serviceId;
-    if (serviceId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Save the service record first before generating an invoice')),
-      );
-      return;
-    }
     try {
       final options = context.read<OptionsProvider>();
       await ApiClient().post('/api/invoices', data: {
-        'service_id': serviceId,
+        'service_id': widget.serviceId,
         'footer_text': options.invoiceFooterText,
+        'discount_type': _discountType,
+        'discount_value': _discountValue,
+        'payment_status': _paymentStatus,
       });
       if (!mounted) return;
-      context.push('/invoice/$serviceId');
+      context.push('/invoice/${widget.serviceId}');
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -489,6 +499,7 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
   void _editItem(int index) {
     final item = _items[index];
     final costCtrl = TextEditingController(text: item.cost > 0 ? item.cost.toStringAsFixed(0) : '');
+    final qtyCtrl = TextEditingController(text: item.quantity.toString());
     final notesCtrl = TextEditingController(text: item.notes ?? '');
     String status = item.status;
     DateTime? expiry = item.expiryDate;
@@ -511,17 +522,26 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
                   onChanged: (v) => setS(() => status = v!),
                 ),
                 const SizedBox(height: 12),
-                // Cost
-                TextField(
-                  controller: costCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(labelText: 'Cost (₹)', border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
-                ),
-                const SizedBox(height: 12),
-                // Notes
-                TextField(
-                  controller: notesCtrl,
-                  decoration: InputDecoration(labelText: 'Notes (optional)', border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
+                // Quantity + Cost row
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: qtyCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(labelText: 'Qty', border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: costCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(labelText: 'Unit Price (₹)', border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 12),
                 // Expiry date
@@ -535,6 +555,12 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
                     child: Text(expiry != null ? DateFormat('dd MMM yyyy').format(expiry!) : 'Not set', style: GoogleFonts.poppins(fontSize: 13)),
                   ),
                 ),
+                const SizedBox(height: 12),
+                // Notes
+                TextField(
+                  controller: notesCtrl,
+                  decoration: InputDecoration(labelText: 'Notes (optional)', border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
+                ),
               ],
             ),
           ),
@@ -545,6 +571,7 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
                 setState(() {
                   _items[index] = item.copyWith(
                     status: status,
+                    quantity: int.tryParse(qtyCtrl.text) ?? 1,
                     cost: double.tryParse(costCtrl.text) ?? 0,
                     notes: notesCtrl.text.isEmpty ? null : notesCtrl.text,
                     expiryDate: expiry,
@@ -825,9 +852,13 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
                 decoration: BoxDecoration(color: statusColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
                 child: Text(item.status, style: GoogleFonts.poppins(fontSize: 10, fontWeight: FontWeight.w600, color: statusColor)),
               ),
+              if (item.quantity > 1) ...[
+                const SizedBox(width: 6),
+                Text('x${item.quantity}', style: GoogleFonts.poppins(fontSize: 11, color: Colors.grey[600])),
+              ],
               if (item.cost > 0) ...[
                 const SizedBox(width: 8),
-                Text('₹${item.cost.toStringAsFixed(0)}', style: GoogleFonts.poppins(fontSize: 11, color: Colors.grey[700])),
+                Text('₹${(item.quantity * item.cost).toStringAsFixed(0)}', style: GoogleFonts.poppins(fontSize: 11, color: Colors.grey[700])),
               ],
             ],
           ),
@@ -860,7 +891,9 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE4E4E4))),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Items subtotal
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -869,6 +902,7 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
             ],
           ),
           const SizedBox(height: 8),
+          // Labour
           Row(
             children: [
               Text('Labour', style: GoogleFonts.poppins(fontSize: 13, color: Colors.grey[700])),
@@ -891,7 +925,78 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
               ),
             ],
           ),
-          const Divider(height: 20),
+          const SizedBox(height: 12),
+          const Divider(height: 1),
+          const SizedBox(height: 12),
+          // Discount
+          Text('Discount', style: GoogleFonts.poppins(fontSize: 13, color: Colors.grey[700])),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              ToggleButtons(
+                isSelected: [_discountType == 'amount', _discountType == 'percent'],
+                onPressed: (i) => setState(() => _discountType = i == 0 ? 'amount' : 'percent'),
+                borderRadius: BorderRadius.circular(8),
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 36),
+                children: [
+                  Text('₹', style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w600)),
+                  Text('%', style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w600)),
+                ],
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  controller: _discountCtrl,
+                  keyboardType: TextInputType.number,
+                  textAlign: TextAlign.right,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    prefixText: _discountType == 'amount' ? '₹ ' : null,
+                    suffixText: _discountType == 'percent' ? '%' : null,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
+                  ),
+                  style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          if (_discountAmount > 0) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Discount: ₹${_discountAmount.toStringAsFixed(0)}',
+              style: GoogleFonts.poppins(fontSize: 11, color: const Color(0xFFE53935)),
+            ),
+          ],
+          const SizedBox(height: 12),
+          const Divider(height: 1),
+          const SizedBox(height: 12),
+          // Payment Status
+          Text('Payment Status', style: GoogleFonts.poppins(fontSize: 13, color: Colors.grey[700])),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: ['paid', 'unpaid', 'partial'].map((s) {
+              final selected = _paymentStatus == s;
+              final color = _paymentColor(s);
+              return ChoiceChip(
+                label: Text(
+                  s[0].toUpperCase() + s.substring(1),
+                  style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? Colors.white : Colors.black87,
+                  ),
+                ),
+                selected: selected,
+                selectedColor: color,
+                onSelected: (_) => setState(() => _paymentStatus = s),
+              );
+            }).toList(),
+          ),
+          const Divider(height: 24),
+          // Total
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -902,5 +1007,13 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
         ],
       ),
     );
+  }
+
+  Color _paymentColor(String status) {
+    switch (status) {
+      case 'paid': return const Color(0xFF2F9E56);
+      case 'partial': return const Color(0xFFDA8A1D);
+      default: return const Color(0xFFE53935);
+    }
   }
 }
