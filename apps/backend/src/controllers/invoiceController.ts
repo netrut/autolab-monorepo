@@ -24,10 +24,13 @@ export const invoiceController = {
   // POST /api/invoices — create invoice for a service record
   async create(req: AuthRequest, res: Response) {
     try {
-      const { service_id, footer_text, notes } = req.body as {
+      const { service_id, footer_text, notes, discount_type, discount_value, payment_status } = req.body as {
         service_id: string;
         footer_text?: string;
         notes?: string;
+        discount_type?: string;
+        discount_value?: number;
+        payment_status?: string;
       };
 
       if (!service_id) {
@@ -39,7 +42,29 @@ export const invoiceController = {
         where: { service_id },
         include: INVOICE_INCLUDE,
       });
-      if (existing) return res.json(existing);
+      if (existing) {
+        // Update discount/payment if re-generating
+        const itemsCostEx = Number(existing.items_cost ?? 0);
+        const labourCostEx = Number(existing.labour_cost ?? 0);
+        const discType = discount_type ?? existing.discount_type ?? 'amount';
+        const discVal = discount_value ?? Number(existing.discount_value ?? 0);
+        const discAmt = discType === 'percent'
+          ? Math.round(((itemsCostEx + labourCostEx) * discVal) / 100 * 100) / 100
+          : discVal;
+        const updated = await prisma.invoice.update({
+          where: { service_id },
+          data: {
+            discount_type: discType,
+            discount_value: new Prisma.Decimal(discVal),
+            discount_amount: new Prisma.Decimal(discAmt),
+            total_cost: new Prisma.Decimal(Math.max(0, itemsCostEx + labourCostEx - discAmt)),
+            payment_status: payment_status ?? existing.payment_status,
+            footer_text: footer_text ?? existing.footer_text,
+          },
+          include: INVOICE_INCLUDE,
+        });
+        return res.json(updated);
+      }
 
       // Fetch service record
       const service = await prisma.vehicleService.findUnique({
@@ -64,6 +89,15 @@ export const invoiceController = {
       const itemsCost = service.items.reduce(
         (sum, i) => sum + Number(i.cost ?? 0), 0
       );
+      const labourCost = Number(service.labour_cost ?? 0);
+      const subtotal = itemsCost + labourCost;
+
+      const discType = discount_type ?? 'amount';
+      const discVal = discount_value ?? 0;
+      const discAmt = discType === 'percent'
+        ? Math.round((subtotal * discVal) / 100 * 100) / 100
+        : discVal;
+      const totalCost = Math.max(0, subtotal - discAmt);
 
       const invoice = await prisma.invoice.create({
         data: {
@@ -73,9 +107,13 @@ export const invoiceController = {
           service_center_id: centreId ?? null,
           invoice_number: invoiceNumber,
           service_date: service.service_date,
-          total_cost: new Prisma.Decimal(Number(service.total_cost ?? 0)),
-          labour_cost: new Prisma.Decimal(Number(service.labour_cost ?? 0)),
+          total_cost: new Prisma.Decimal(totalCost),
+          labour_cost: new Prisma.Decimal(labourCost),
           items_cost: new Prisma.Decimal(itemsCost),
+          discount_type: discType,
+          discount_value: new Prisma.Decimal(discVal),
+          discount_amount: new Prisma.Decimal(discAmt),
+          payment_status: payment_status ?? 'unpaid',
           footer_text: footer_text ?? null,
           notes: notes ?? null,
         },
@@ -87,7 +125,7 @@ export const invoiceController = {
         userId: req.user!.userId,
         type: 'invoice',
         title: 'Invoice Ready',
-        body: `Invoice ${invoiceNumber} has been generated. Total: ₹${Number(service.total_cost ?? 0).toFixed(0)}.`,
+        body: `Invoice ${invoiceNumber} has been generated. Total: ₹${totalCost.toFixed(0)}.`,
         entityType: 'invoice',
         entityId: invoice.id,
       });
