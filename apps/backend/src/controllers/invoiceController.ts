@@ -4,7 +4,6 @@ import { AuthRequest } from '../middleware/auth.middleware.js';
 import { createNotification } from '../services/notificationService.js';
 import prisma from '../config/prisma.js';
 
-
 const INVOICE_INCLUDE = {
   service: {
     include: {
@@ -19,54 +18,37 @@ const INVOICE_INCLUDE = {
   },
 };
 
+async function attachServiceCentre(invoice: any) {
+  if (!invoice?.service_center_id) return invoice;
+  try {
+    const sc = await prisma.serviceCenter.findUnique({
+      where: { id: invoice.service_center_id },
+      select: {
+        id: true, name: true, phone: true, address: true, city: true, state: true,
+        details: {
+          select: { trade_name: true, owner_name: true, gst_number: true },
+        },
+      },
+    });
+    return { ...invoice, service_centre_info: sc ?? null };
+  } catch { return invoice; }
+}
+
 export const invoiceController = {
 
-  // POST /api/invoices — create invoice for a service record
+  // POST /api/invoices — create or refresh invoice snapshot from service record
   async create(req: AuthRequest, res: Response) {
     try {
-      const { service_id, footer_text, notes, discount_type, discount_value, payment_status } = req.body as {
+      const { service_id, footer_text } = req.body as {
         service_id: string;
         footer_text?: string;
-        notes?: string;
-        discount_type?: string;
-        discount_value?: number;
-        payment_status?: string;
       };
 
       if (!service_id) {
         return res.status(400).json({ error: 'service_id is required' });
       }
 
-      // Check if invoice already exists for this service
-      const existing = await prisma.invoice.findUnique({
-        where: { service_id },
-        include: INVOICE_INCLUDE,
-      });
-      if (existing) {
-        // Update discount/payment if re-generating
-        const itemsCostEx = Number(existing.items_cost ?? 0);
-        const labourCostEx = Number(existing.labour_cost ?? 0);
-        const discType = discount_type ?? existing.discount_type ?? 'amount';
-        const discVal = discount_value ?? Number(existing.discount_value ?? 0);
-        const discAmt = discType === 'percent'
-          ? Math.round(((itemsCostEx + labourCostEx) * discVal) / 100 * 100) / 100
-          : discVal;
-        const updated = await prisma.invoice.update({
-          where: { service_id },
-          data: {
-            discount_type: discType,
-            discount_value: new Prisma.Decimal(discVal),
-            discount_amount: new Prisma.Decimal(discAmt),
-            total_cost: new Prisma.Decimal(Math.max(0, itemsCostEx + labourCostEx - discAmt)),
-            payment_status: payment_status ?? existing.payment_status,
-            footer_text: footer_text ?? existing.footer_text,
-          },
-          include: INVOICE_INCLUDE,
-        });
-        return res.json(updated);
-      }
-
-      // Fetch service record
+      // Fetch service record — it is the source of truth for all financials
       const service = await prisma.vehicleService.findUnique({
         where: { id: service_id },
         include: { items: true },
@@ -75,7 +57,37 @@ export const invoiceController = {
         return res.status(404).json({ error: 'Service record not found' });
       }
 
-      // Generate invoice number: <PREFIX>-<year>-<seq> (per centre)
+      const itemsCost = service.items.reduce(
+        (sum, i) => sum + Number(i.cost ?? 0) * (i.quantity ?? 1), 0
+      );
+      const labourCost   = Number(service.labour_cost ?? 0);
+      const discountType   = service.discount_type ?? 'amount';
+      const discountValue  = Number(service.discount_value ?? 0);
+      const discountAmount = Number(service.discount_amount ?? 0);
+      const totalCost      = Number(service.total_cost ?? 0);
+      const paymentStatus  = service.payment_status ?? 'unpaid';
+
+      // If invoice already exists — update it as a fresh snapshot
+      const existing = await prisma.invoice.findUnique({ where: { service_id } });
+      if (existing) {
+        const updated = await prisma.invoice.update({
+          where: { service_id },
+          data: {
+            items_cost:      new Prisma.Decimal(itemsCost),
+            labour_cost:     new Prisma.Decimal(labourCost),
+            discount_type:   discountType,
+            discount_value:  new Prisma.Decimal(discountValue),
+            discount_amount: new Prisma.Decimal(discountAmount),
+            payment_status:  paymentStatus,
+            total_cost:      new Prisma.Decimal(totalCost),
+            footer_text:     footer_text ?? existing.footer_text,
+          },
+          include: INVOICE_INCLUDE,
+        });
+        return res.json(await attachServiceCentre(updated));
+      }
+
+      // Generate invoice number
       const year = new Date().getFullYear();
       const centreId = service.service_center_id;
       let prefix = 'INV';
@@ -86,41 +98,26 @@ export const invoiceController = {
       const count = await prisma.invoice.count({ where: centreId ? { service_center_id: centreId } : {} });
       const invoiceNumber = `${prefix}-${year}-${String(count + 1).padStart(4, '0')}`;
 
-      const itemsCost = service.items.reduce(
-        (sum, i) => sum + Number(i.cost ?? 0), 0
-      );
-      const labourCost = Number(service.labour_cost ?? 0);
-      const subtotal = itemsCost + labourCost;
-
-      const discType = discount_type ?? 'amount';
-      const discVal = discount_value ?? 0;
-      const discAmt = discType === 'percent'
-        ? Math.round((subtotal * discVal) / 100 * 100) / 100
-        : discVal;
-      const totalCost = Math.max(0, subtotal - discAmt);
-
       const invoice = await prisma.invoice.create({
         data: {
           service_id,
-          vehicle_id: service.vehicle_id,
-          user_id: req.user!.userId,
+          vehicle_id:      service.vehicle_id,
+          user_id:         req.user!.userId,
           service_center_id: centreId ?? null,
-          invoice_number: invoiceNumber,
-          service_date: service.service_date,
-          total_cost: new Prisma.Decimal(totalCost),
-          labour_cost: new Prisma.Decimal(labourCost),
-          items_cost: new Prisma.Decimal(itemsCost),
-          discount_type: discType,
-          discount_value: new Prisma.Decimal(discVal),
-          discount_amount: new Prisma.Decimal(discAmt),
-          payment_status: payment_status ?? 'unpaid',
-          footer_text: footer_text ?? null,
-          notes: notes ?? null,
+          invoice_number:  invoiceNumber,
+          service_date:    service.service_date,
+          items_cost:      new Prisma.Decimal(itemsCost),
+          labour_cost:     new Prisma.Decimal(labourCost),
+          discount_type:   discountType,
+          discount_value:  new Prisma.Decimal(discountValue),
+          discount_amount: new Prisma.Decimal(discountAmount),
+          payment_status:  paymentStatus,
+          total_cost:      new Prisma.Decimal(totalCost),
+          footer_text:     footer_text ?? null,
         },
         include: INVOICE_INCLUDE,
       });
 
-      // 7.8 — notify on invoice ready
       await createNotification({
         userId: req.user!.userId,
         type: 'invoice',
@@ -130,7 +127,7 @@ export const invoiceController = {
         entityId: invoice.id,
       });
 
-      res.status(201).json(invoice);
+      res.status(201).json(await attachServiceCentre(invoice));
     } catch (error) {
       console.error(error);
       res.status(500).json({ error: 'Failed to create invoice' });
@@ -145,7 +142,7 @@ export const invoiceController = {
         include: INVOICE_INCLUDE,
       });
       if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
-      res.json(invoice);
+      res.json(await attachServiceCentre(invoice));
     } catch (error) {
       res.status(500).json({ error: 'Failed to fetch invoice' });
     }
@@ -159,18 +156,17 @@ export const invoiceController = {
         include: INVOICE_INCLUDE,
       });
       if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
-      res.json(invoice);
+      res.json(await attachServiceCentre(invoice));
     } catch (error) {
       res.status(500).json({ error: 'Failed to fetch invoice' });
     }
   },
 
-  // GET /api/invoices/my — list all invoices for the current user's vehicles
+  // GET /api/invoices/my
   async listMy(req: AuthRequest, res: Response) {
     try {
-      const userId = req.user!.userId;
       const invoices = await prisma.invoice.findMany({
-        where: { user_id: userId },
+        where: { user_id: req.user!.userId },
         include: INVOICE_INCLUDE,
         orderBy: { created_at: 'desc' },
       });

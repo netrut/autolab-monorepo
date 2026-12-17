@@ -10,12 +10,15 @@ class VehicleServiceModel {
   final String serviceType;
   final double labourCost;
   final double totalCost;
+  final String discountType;
+  final double discountValue;
+  final double discountAmount;
+  final String paymentStatus;
   final String? notes;
   final String status;
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final List<ServiceItemModel> items;
-  // Joined vehicle info
   final String? vehicleBrand;
   final String? vehicleModel;
   final String? registrationNumber;
@@ -31,6 +34,10 @@ class VehicleServiceModel {
     required this.serviceType,
     required this.labourCost,
     required this.totalCost,
+    this.discountType = 'amount',
+    this.discountValue = 0,
+    this.discountAmount = 0,
+    this.paymentStatus = 'unpaid',
     this.notes,
     required this.status,
     this.createdAt,
@@ -56,6 +63,10 @@ class VehicleServiceModel {
       serviceType: json['service_type'] as String? ?? 'general',
       labourCost: double.tryParse(json['labour_cost']?.toString() ?? '0') ?? 0,
       totalCost: double.tryParse(json['total_cost']?.toString() ?? '0') ?? 0,
+      discountType: json['discount_type'] as String? ?? 'amount',
+      discountValue: double.tryParse(json['discount_value']?.toString() ?? '0') ?? 0,
+      discountAmount: double.tryParse(json['discount_amount']?.toString() ?? '0') ?? 0,
+      paymentStatus: json['payment_status'] as String? ?? 'unpaid',
       notes: json['notes'] as String?,
       status: json['status'] as String? ?? 'completed',
       createdAt: json['created_at'] != null

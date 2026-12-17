@@ -170,6 +170,7 @@ export const vehicleServiceController = {
       const {
         vehicle_id, service_date, next_service_date, odometer_km,
         service_type, labour_cost, notes, status, items, service_center_id,
+        discount_type, discount_value, payment_status,
       } = req.body;
 
       const userId = req.user?.userId ?? req.body.user_id;
@@ -177,11 +178,18 @@ export const vehicleServiceController = {
         return res.status(400).json({ error: 'vehicle_id and service_date are required' });
       }
 
-      // Calculate total cost
       const itemsTotal = (items ?? []).reduce(
-        (sum: number, item: { cost?: number }) => sum + (Number(item.cost) || 0), 0
+        (sum: number, item: { cost?: number; quantity?: number }) =>
+          sum + (Number(item.cost) || 0) * (Number(item.quantity) || 1), 0
       );
-      const totalCost = itemsTotal + (Number(labour_cost) || 0);
+      const labour = Number(labour_cost) || 0;
+      const subtotal = itemsTotal + labour;
+      const discType = discount_type ?? 'amount';
+      const discVal = Number(discount_value) || 0;
+      const discAmt = discType === 'percent'
+        ? Math.round((subtotal * discVal) / 100 * 100) / 100
+        : discVal;
+      const totalCost = Math.max(0, subtotal - discAmt);
 
       const service = await prisma.vehicleService.create({
         data: {
@@ -192,17 +200,22 @@ export const vehicleServiceController = {
           next_service_date: next_service_date ? new Date(next_service_date) : null,
           odometer_km: odometer_km ? new Prisma.Decimal(odometer_km) : null,
           service_type: service_type ?? 'general',
-          labour_cost: new Prisma.Decimal(labour_cost ?? 0),
+          labour_cost: new Prisma.Decimal(labour),
+          discount_type: discType,
+          discount_value: new Prisma.Decimal(discVal),
+          discount_amount: new Prisma.Decimal(discAmt),
+          payment_status: payment_status ?? 'unpaid',
           total_cost: new Prisma.Decimal(totalCost),
           notes: notes ?? null,
           status: status ?? 'completed',
           items: {
             create: (items ?? []).map((item: {
-              item_name: string; status: string; cost?: number;
+              item_name: string; status: string; cost?: number; quantity?: number;
               notes?: string; expiry_date?: string;
             }) => ({
               item_name: item.item_name,
               status: item.status,
+              quantity: Number(item.quantity) || 1,
               cost: new Prisma.Decimal(item.cost ?? 0),
               notes: item.notes ?? null,
               expiry_date: item.expiry_date ? new Date(item.expiry_date) : null,
@@ -212,7 +225,6 @@ export const vehicleServiceController = {
         include: { items: true },
       });
 
-      // 7.8 — notify on service complete
       if ((status ?? 'completed') === 'completed') {
         await createNotification({
           userId,
@@ -238,17 +250,25 @@ export const vehicleServiceController = {
       const {
         service_date, next_service_date, odometer_km, service_type,
         labour_cost, notes, status, items, service_center_id,
+        discount_type, discount_value, payment_status,
       } = req.body;
 
       const existing = await prisma.vehicleService.findUnique({ where: { id } });
       if (!existing) return res.status(404).json({ error: 'Service record not found' });
 
       const itemsTotal = (items ?? []).reduce(
-        (sum: number, item: { cost?: number }) => sum + (Number(item.cost) || 0), 0
+        (sum: number, item: { cost?: number; quantity?: number }) =>
+          sum + (Number(item.cost) || 0) * (Number(item.quantity) || 1), 0
       );
-      const totalCost = itemsTotal + (Number(labour_cost) || 0);
+      const labour = labour_cost !== undefined ? Number(labour_cost) : Number(existing.labour_cost);
+      const subtotal = itemsTotal + labour;
+      const discType = discount_type ?? existing.discount_type ?? 'amount';
+      const discVal = discount_value !== undefined ? Number(discount_value) : Number(existing.discount_value ?? 0);
+      const discAmt = discType === 'percent'
+        ? Math.round((subtotal * discVal) / 100 * 100) / 100
+        : discVal;
+      const totalCost = Math.max(0, subtotal - discAmt);
 
-      // Delete old items and recreate
       await prisma.serviceItem.deleteMany({ where: { service_id: id } });
 
       const service = await prisma.vehicleService.update({
@@ -258,7 +278,11 @@ export const vehicleServiceController = {
           next_service_date: next_service_date ? new Date(next_service_date) : null,
           odometer_km: odometer_km ? new Prisma.Decimal(odometer_km) : null,
           service_type: service_type ?? undefined,
-          labour_cost: labour_cost !== undefined ? new Prisma.Decimal(labour_cost) : undefined,
+          labour_cost: new Prisma.Decimal(labour),
+          discount_type: discType,
+          discount_value: new Prisma.Decimal(discVal),
+          discount_amount: new Prisma.Decimal(discAmt),
+          payment_status: payment_status ?? existing.payment_status,
           total_cost: new Prisma.Decimal(totalCost),
           notes: notes ?? null,
           status: status ?? undefined,
@@ -266,11 +290,12 @@ export const vehicleServiceController = {
           updated_at: new Date(),
           items: {
             create: (items ?? []).map((item: {
-              item_name: string; status: string; cost?: number;
+              item_name: string; status: string; cost?: number; quantity?: number;
               notes?: string; expiry_date?: string;
             }) => ({
               item_name: item.item_name,
               status: item.status,
+              quantity: Number(item.quantity) || 1,
               cost: new Prisma.Decimal(item.cost ?? 0),
               notes: item.notes ?? null,
               expiry_date: item.expiry_date ? new Date(item.expiry_date) : null,

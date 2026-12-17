@@ -293,13 +293,17 @@ model VehicleService {
   user_id           String
   service_center_id String?       @db.VarChar(255)
   service_date      DateTime      @db.Timestamp(6)
-  next_service_date DateTime?     @db.Timestamp(6)  // mechanic sets next due date
-  odometer_km       Decimal?      @db.Decimal(10, 2) // km reading at service time
-  service_type      String        @default("general") @db.VarChar(50) // general | major | emergency
+  next_service_date DateTime?     @db.Timestamp(6)
+  odometer_km       Decimal?      @db.Decimal(10, 2)
+  service_type      String        @default("general") @db.VarChar(50)
   labour_cost       Decimal?      @default(0) @db.Decimal(10, 2)
-  total_cost        Decimal?      @default(0) @db.Decimal(10, 2)      // auto = sum(items) + labour
-  notes             String?       // mechanic general remarks
-  status            String        @default("completed") @db.VarChar(50) // completed | draft
+  total_cost        Decimal?      @default(0) @db.Decimal(10, 2)
+  discount_type     String?       @default("amount") @db.VarChar(10)  // 'amount' | 'percent'
+  discount_value    Decimal?      @default(0) @db.Decimal(10, 2)      // raw input
+  discount_amount   Decimal?      @default(0) @db.Decimal(10, 2)      // computed ₹
+  payment_status    String        @default("unpaid") @db.VarChar(20)  // paid | unpaid | partial
+  notes             String?
+  status            String        @default("completed") @db.VarChar(50)
   created_at        DateTime?     @default(now()) @db.Timestamp(6)
   updated_at        DateTime?     @default(now()) @db.Timestamp(6)
   vehicle           Vehicle       @relation(fields: [vehicle_id], references: [id], onDelete: Cascade)

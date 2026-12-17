@@ -189,12 +189,44 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
           _card([
             _metaRow('Items Subtotal', '₹${s.items.fold<double>(0, (sum, i) => sum + (i.quantity * i.cost)).toStringAsFixed(0)}'),
             _metaRow('Labour', '₹${s.labourCost.toStringAsFixed(0)}'),
+            if (s.discountAmount > 0)
+              _metaRow(
+                s.discountType == 'percent'
+                    ? 'Discount (${s.discountValue.toStringAsFixed(0)}%)'
+                    : 'Discount',
+                '- ₹${s.discountAmount.toStringAsFixed(0)}',
+                valueColor: const Color(0xFFE53935),
+              ),
             const Divider(),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text('Total', style: GoogleFonts.poppins(fontSize: 15, fontWeight: FontWeight.w700)),
-                Text('₹${s.totalCost.toStringAsFixed(0)}', style: GoogleFonts.poppins(fontSize: 15, fontWeight: FontWeight.w700)),
+                Text('₹${s.totalCost.toStringAsFixed(0)}',
+                    style: GoogleFonts.poppins(fontSize: 15, fontWeight: FontWeight.w700)),
+              ],
+            ),
+            const SizedBox(height: 10),
+            const Divider(height: 1),
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Payment Status', style: GoogleFonts.poppins(fontSize: 13, color: Colors.grey[600])),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: _paymentColor(s.paymentStatus).withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    s.paymentStatus[0].toUpperCase() + s.paymentStatus.substring(1),
+                    style: GoogleFonts.poppins(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: _paymentColor(s.paymentStatus)),
+                  ),
+                ),
               ],
             ),
           ]),
@@ -232,16 +264,24 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
   );
 
-  Widget _metaRow(String label, String value) => Padding(
+  Widget _metaRow(String label, String value, {Color? valueColor}) => Padding(
     padding: const EdgeInsets.only(bottom: 6),
     child: Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(label, style: GoogleFonts.poppins(fontSize: 13, color: Colors.grey[600])),
-        Text(value, style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w600)),
+        Text(value, style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w600, color: valueColor)),
       ],
     ),
   );
+
+  Color _paymentColor(String status) {
+    switch (status) {
+      case 'paid': return const Color(0xFF2F9E56);
+      case 'partial': return const Color(0xFFDA8A1D);
+      default: return const Color(0xFFE53935);
+    }
+  }
 
   Widget _statusBadge(String status) {
     final color = _statusColor(status);

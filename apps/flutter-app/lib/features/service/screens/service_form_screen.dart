@@ -109,6 +109,9 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
         _labourCostCtrl.text = record.labourCost.toStringAsFixed(0);
         _notesCtrl.text = record.notes ?? '';
         _status = record.status;
+        _discountType = record.discountType;
+        _discountCtrl.text = record.discountValue > 0 ? record.discountValue.toStringAsFixed(0) : '0';
+        _paymentStatus = record.paymentStatus;
         _items.addAll(record.items.map((i) => ServiceItemInput(
               itemName: i.itemName,
               status: i.status,
@@ -157,6 +160,9 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
         'odometer_km': double.tryParse(_odometerCtrl.text) ?? 0,
       'service_type': _serviceType,
       'labour_cost': _labourCost,
+      'discount_type': _discountType,
+      'discount_value': _discountValue,
+      'payment_status': _paymentStatus,
       'notes': _notesCtrl.text,
       'status': status,
       if (_centreId != null) 'service_center_id': _centreId,
@@ -348,9 +354,6 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
       await ApiClient().post('/api/invoices', data: {
         'service_id': widget.serviceId,
         'footer_text': options.invoiceFooterText,
-        'discount_type': _discountType,
-        'discount_value': _discountValue,
-        'payment_status': _paymentStatus,
       });
       if (!mounted) return;
       context.push('/invoice/${widget.serviceId}');
