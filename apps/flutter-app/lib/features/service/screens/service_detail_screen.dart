@@ -209,24 +209,24 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
             const SizedBox(height: 10),
             const Divider(height: 1),
             const SizedBox(height: 10),
+            _metaRow('Amount Received', '₹${s.amountReceived.toStringAsFixed(0)}'),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Payment Status', style: GoogleFonts.poppins(fontSize: 13, color: Colors.grey[600])),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: _paymentColor(s.paymentStatus).withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    s.paymentStatus[0].toUpperCase() + s.paymentStatus.substring(1),
+                Text('Balance Due',
                     style: GoogleFonts.poppins(
-                        fontSize: 11,
+                        fontSize: 13,
                         fontWeight: FontWeight.w700,
-                        color: _paymentColor(s.paymentStatus)),
-                  ),
-                ),
+                        color: (s.totalCost - s.amountReceived) > 0
+                            ? const Color(0xFFE53935)
+                            : const Color(0xFF2F9E56))),
+                Text('₹${((s.totalCost - s.amountReceived).clamp(0, double.infinity)).toStringAsFixed(0)}',
+                    style: GoogleFonts.poppins(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: (s.totalCost - s.amountReceived) > 0
+                            ? const Color(0xFFE53935)
+                            : const Color(0xFF2F9E56))),
               ],
             ),
           ]),
@@ -274,14 +274,6 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
       ],
     ),
   );
-
-  Color _paymentColor(String status) {
-    switch (status) {
-      case 'paid': return const Color(0xFF2F9E56);
-      case 'partial': return const Color(0xFFDA8A1D);
-      default: return const Color(0xFFE53935);
-    }
-  }
 
   Widget _statusBadge(String status) {
     final color = _statusColor(status);

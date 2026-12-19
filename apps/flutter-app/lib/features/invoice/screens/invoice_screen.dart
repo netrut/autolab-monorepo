@@ -34,7 +34,10 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
   }
 
   Future<void> _load() async {
-    setState(() { _loading = true; _error = null; });
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final res = await _api.get('/api/invoices/service/${widget.serviceId}');
       setState(() {
@@ -66,6 +69,11 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
         margin: const pw.EdgeInsets.all(32),
         build: (pw.Context ctx) {
           final subtotal = inv.itemsCost + inv.labourCost;
+          final sc = inv.serviceCentreInfo;
+          final scName = sc?.displayName ?? options.serviceCentreName;
+          final scAddress = [sc?.address, sc?.city, sc?.state]
+              .where((v) => v != null && v.isNotEmpty)
+              .join(', ');
           return pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
@@ -77,34 +85,48 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                   pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
-                      pw.Text(options.serviceCentreName,
-                          style: pw.TextStyle(font: bold, fontSize: 18, fontWeight: pw.FontWeight.bold)),
+                      pw.Text(scName,
+                          style: pw.TextStyle(
+                              font: bold,
+                              fontSize: 18,
+                              fontWeight: pw.FontWeight.bold)),
                       pw.SizedBox(height: 2),
-                      pw.Text('Tax Invoice',
-                          style: pw.TextStyle(font: regular, fontSize: 10, color: PdfColors.grey600)),
+                      pw.Text('Invoice Details',
+                          style: pw.TextStyle(
+                              font: regular,
+                              fontSize: 10,
+                              color: PdfColors.grey600)),
+                      if (scAddress.isNotEmpty) ...[
+                        pw.SizedBox(height: 2),
+                        pw.Text(scAddress,
+                            style: pw.TextStyle(
+                                font: regular,
+                                fontSize: 9,
+                                color: PdfColors.grey600)),
+                      ],
+                      if (sc?.phone != null) ...[
+                        pw.SizedBox(height: 1),
+                        pw.Text('Ph: ${sc!.phone}',
+                            style: pw.TextStyle(
+                                font: regular,
+                                fontSize: 9,
+                                color: PdfColors.grey600)),
+                      ],
                     ],
                   ),
                   pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.end,
                     children: [
                       pw.Text('INVOICE',
-                          style: pw.TextStyle(font: bold, fontSize: 16, fontWeight: pw.FontWeight.bold)),
+                          style: pw.TextStyle(
+                              font: bold,
+                              fontSize: 16,
+                              fontWeight: pw.FontWeight.bold)),
                       pw.Text(inv.invoiceNumber,
                           style: pw.TextStyle(font: regular, fontSize: 11)),
-                      pw.Text('Date: ${DateFormat('dd MMM yyyy').format(inv.serviceDate)}',
+                      pw.Text(
+                          'Date: ${DateFormat('dd MMM yyyy').format(inv.serviceDate)}',
                           style: pw.TextStyle(font: regular, fontSize: 10)),
-                      pw.SizedBox(height: 4),
-                      pw.Container(
-                        padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: pw.BoxDecoration(
-                          color: _pdfPaymentColor(inv.paymentStatus),
-                          borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
-                        ),
-                        child: pw.Text(
-                          inv.paymentStatus.toUpperCase(),
-                          style: pw.TextStyle(font: bold, fontSize: 9, color: PdfColors.white),
-                        ),
-                      ),
                     ],
                   ),
                 ],
@@ -123,19 +145,27 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                         crossAxisAlignment: pw.CrossAxisAlignment.start,
                         children: [
                           pw.Text('Vehicle Details',
-                              style: pw.TextStyle(font: bold, fontSize: 11, fontWeight: pw.FontWeight.bold)),
+                              style: pw.TextStyle(
+                                  font: bold,
+                                  fontSize: 11,
+                                  fontWeight: pw.FontWeight.bold)),
                           pw.SizedBox(height: 4),
-                          pw.Text('${svc.vehicleBrand ?? ''} ${svc.vehicleModel ?? ''}'.trim(),
+                          pw.Text(
+                              '${svc.vehicleBrand ?? ''} ${svc.vehicleModel ?? ''}'
+                                  .trim(),
                               style: pw.TextStyle(font: regular, fontSize: 10)),
                           if (svc.registrationNumber != null)
                             pw.Text('Reg: ${svc.registrationNumber}',
-                                style: pw.TextStyle(font: regular, fontSize: 10)),
+                                style:
+                                    pw.TextStyle(font: regular, fontSize: 10)),
                           pw.Text(
                               'Type: ${svc.serviceType[0].toUpperCase()}${svc.serviceType.substring(1)}',
                               style: pw.TextStyle(font: regular, fontSize: 10)),
                           if (svc.odometerKm != null)
-                            pw.Text('Odometer: ${svc.odometerKm!.toStringAsFixed(0)} km',
-                                style: pw.TextStyle(font: regular, fontSize: 10)),
+                            pw.Text(
+                                'Odometer: ${svc.odometerKm!.toStringAsFixed(0)} km',
+                                style:
+                                    pw.TextStyle(font: regular, fontSize: 10)),
                         ],
                       ),
                     ),
@@ -145,10 +175,25 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                         crossAxisAlignment: pw.CrossAxisAlignment.start,
                         children: [
                           pw.Text('Service Centre',
-                              style: pw.TextStyle(font: bold, fontSize: 11, fontWeight: pw.FontWeight.bold)),
+                              style: pw.TextStyle(
+                                  font: bold,
+                                  fontSize: 11,
+                                  fontWeight: pw.FontWeight.bold)),
                           pw.SizedBox(height: 4),
-                          pw.Text(options.serviceCentreName,
+                          pw.Text(scName,
                               style: pw.TextStyle(font: regular, fontSize: 10)),
+                          if (scAddress.isNotEmpty)
+                            pw.Text(scAddress,
+                                style: pw.TextStyle(
+                                    font: regular,
+                                    fontSize: 9,
+                                    color: PdfColors.grey700)),
+                          if (sc?.phone != null)
+                            pw.Text('Ph: ${sc!.phone}',
+                                style: pw.TextStyle(
+                                    font: regular,
+                                    fontSize: 9,
+                                    color: PdfColors.grey700)),
                         ],
                       ),
                     ),
@@ -160,7 +205,8 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
               // Items table
               if (svc != null && svc.items.isNotEmpty) ...[
                 pw.Table(
-                  border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
+                  border:
+                      pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
                   columnWidths: {
                     0: const pw.FlexColumnWidth(0.6),
                     1: const pw.FlexColumnWidth(3.5),
@@ -171,13 +217,15 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                   },
                   children: [
                     pw.TableRow(
-                      decoration: const pw.BoxDecoration(color: PdfColors.grey200),
+                      decoration:
+                          const pw.BoxDecoration(color: PdfColors.grey200),
                       children: [
                         _cell('Sr.', font: bold, isBold: true, center: true),
                         _cell('Description', font: bold, isBold: true),
                         _cell('Status', font: bold, isBold: true),
                         _cell('Qty', font: bold, isBold: true, center: true),
-                        _cell('Unit Price', font: bold, isBold: true, right: true),
+                        _cell('Unit Price',
+                            font: bold, isBold: true, right: true),
                         _cell('Amount', font: bold, isBold: true, right: true),
                       ],
                     ),
@@ -194,8 +242,10 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                         _cell(desc, font: regular),
                         _cell(item.status, font: regular),
                         _cell('${item.quantity}', font: regular, center: true),
-                        _cell('₹${item.cost.toStringAsFixed(2)}', font: regular, right: true),
-                        _cell('₹${amount.toStringAsFixed(2)}', font: regular, right: true),
+                        _cell('₹${item.cost.toStringAsFixed(2)}',
+                            font: regular, right: true),
+                        _cell('₹${amount.toStringAsFixed(2)}',
+                            font: regular, right: true),
                       ]);
                     }),
                   ],
@@ -210,11 +260,17 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                   width: 220,
                   child: pw.Column(
                     children: [
-                      _summaryRow('Items Subtotal', '₹${inv.itemsCost.toStringAsFixed(2)}', font: regular),
-                      _summaryRow('Labour', '₹${inv.labourCost.toStringAsFixed(2)}', font: regular),
+                      _summaryRow('Items Subtotal',
+                          '₹${inv.itemsCost.toStringAsFixed(2)}',
+                          font: regular),
+                      _summaryRow(
+                          'Labour', '₹${inv.labourCost.toStringAsFixed(2)}',
+                          font: regular),
                       if (inv.discountAmount > 0) ...[
                         pw.Divider(thickness: 0.5),
-                        _summaryRow('Subtotal', '₹${subtotal.toStringAsFixed(2)}', font: regular),
+                        _summaryRow(
+                            'Subtotal', '₹${subtotal.toStringAsFixed(2)}',
+                            font: regular),
                         _summaryRow(
                           inv.discountType == 'percent'
                               ? 'Discount (${inv.discountValue.toStringAsFixed(0)}%)'
@@ -225,8 +281,22 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                         ),
                       ],
                       pw.Divider(thickness: 0.5),
-                      _summaryRow('TOTAL', '₹${inv.totalCost.toStringAsFixed(2)}',
+                      _summaryRow(
+                          'TOTAL', '₹${inv.totalCost.toStringAsFixed(2)}',
                           font: bold, isBold: true),
+                      pw.SizedBox(height: 4),
+                      _summaryRow(
+                          'Amount Received', '₹${inv.amountReceived.toStringAsFixed(2)}',
+                          font: regular),
+                      pw.Divider(thickness: 0.5),
+                      _summaryRow(
+                          'Balance Due',
+                          '₹${(inv.totalCost - inv.amountReceived).clamp(0, double.infinity).toStringAsFixed(2)}',
+                          font: bold,
+                          isBold: true,
+                          color: (inv.totalCost - inv.amountReceived) > 0
+                              ? PdfColors.red700
+                              : PdfColors.green700),
                     ],
                   ),
                 ),
@@ -237,20 +307,28 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
               pw.SizedBox(height: 6),
               // Terms & Conditions
               pw.Text('Terms & Conditions',
-                  style: pw.TextStyle(font: bold, fontSize: 10, fontWeight: pw.FontWeight.bold)),
+                  style: pw.TextStyle(
+                      font: bold,
+                      fontSize: 10,
+                      fontWeight: pw.FontWeight.bold)),
               pw.SizedBox(height: 3),
               pw.Text(
                 'Payment must be made within the due date. Late payments may incur additional charges. All services are subject to our standard terms and conditions.',
-                style: pw.TextStyle(font: regular, fontSize: 8, color: PdfColors.grey700),
+                style: pw.TextStyle(
+                    font: regular, fontSize: 8, color: PdfColors.grey700),
               ),
               pw.SizedBox(height: 8),
               // Notes
               pw.Text('Notes',
-                  style: pw.TextStyle(font: bold, fontSize: 10, fontWeight: pw.FontWeight.bold)),
+                  style: pw.TextStyle(
+                      font: bold,
+                      fontSize: 10,
+                      fontWeight: pw.FontWeight.bold)),
               pw.SizedBox(height: 3),
               pw.Text(
-                'Thank you for choosing ${options.serviceCentreName} for your vehicle needs. For any queries regarding this invoice, please contact our service centre.',
-                style: pw.TextStyle(font: regular, fontSize: 8, color: PdfColors.grey700),
+                'Thank you for choosing $scName for your vehicle needs. For any queries regarding this invoice, please contact our service centre.',
+                style: pw.TextStyle(
+                    font: regular, fontSize: 8, color: PdfColors.grey700),
               ),
               pw.SizedBox(height: 6),
               pw.Text(
@@ -274,7 +352,10 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
   }
 
   pw.Widget _cell(String text,
-      {required pw.Font font, bool isBold = false, bool right = false, bool center = false}) {
+      {required pw.Font font,
+      bool isBold = false,
+      bool right = false,
+      bool center = false}) {
     return pw.Padding(
       padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4),
       child: pw.Text(text,
@@ -300,23 +381,17 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                 font: font,
                 fontSize: 10,
                 color: color,
-                fontWeight: isBold ? pw.FontWeight.bold : pw.FontWeight.normal)),
+                fontWeight:
+                    isBold ? pw.FontWeight.bold : pw.FontWeight.normal)),
         pw.Text(value,
             style: pw.TextStyle(
                 font: font,
                 fontSize: 10,
                 color: color,
-                fontWeight: isBold ? pw.FontWeight.bold : pw.FontWeight.normal)),
+                fontWeight:
+                    isBold ? pw.FontWeight.bold : pw.FontWeight.normal)),
       ],
     );
-  }
-
-  PdfColor _pdfPaymentColor(String status) {
-    switch (status) {
-      case 'paid': return PdfColors.green700;
-      case 'partial': return PdfColors.orange700;
-      default: return PdfColors.red700;
-    }
   }
 
   // ── WhatsApp share ───────────────────────────────────────────────────────
@@ -334,7 +409,8 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
               '${svc.registrationNumber != null ? ' (${svc.registrationNumber})' : ''}'
           : '';
 
-      final invoiceLink = 'https://autolab-website.vercel.app/invoice/${inv.id}/';
+      final invoiceLink =
+          'https://autolab-website.vercel.app/invoice/${inv.id}/';
 
       final msg = Uri.encodeComponent(
         '🔧 *Service Invoice — ${options.serviceCentreName}*\n\n'
@@ -360,14 +436,6 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
     }
   }
 
-  Color _paymentColor(String status) {
-    switch (status) {
-      case 'paid': return const Color(0xFF2F9E56);
-      case 'partial': return const Color(0xFFDA8A1D);
-      default: return const Color(0xFFE53935);
-    }
-  }
-
   // ── Build ────────────────────────────────────────────────────────────────
 
   @override
@@ -381,7 +449,8 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline, size: 48, color: Color(0xFFBDBDBD)),
+              const Icon(Icons.error_outline,
+                  size: 48, color: Color(0xFFBDBDBD)),
               const SizedBox(height: 12),
               Text('Failed to load invoice',
                   style: GoogleFonts.poppins(color: const Color(0xFF7A7A7A))),
@@ -408,7 +477,9 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
         elevation: 0.5,
         title: Text('Invoice',
             style: GoogleFonts.poppins(
-                fontSize: 16, fontWeight: FontWeight.w600, color: Colors.black)),
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: Colors.black)),
         leading: const BackButton(color: Colors.black),
         actions: [
           IconButton(
@@ -439,12 +510,14 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(options.serviceCentreName,
+                        Text(
+                            inv.serviceCentreInfo?.displayName ??
+                                options.serviceCentreName,
                             style: GoogleFonts.poppins(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 0.5)),
-                        Text('Tax Invoice',
+                        Text('Invoice Details',
                             style: GoogleFonts.poppins(
                                 fontSize: 11, color: const Color(0xFF7A7A7A))),
                       ],
@@ -452,21 +525,6 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: _paymentColor(inv.paymentStatus).withOpacity(0.12),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            inv.paymentStatus.toUpperCase(),
-                            style: GoogleFonts.poppins(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: _paymentColor(inv.paymentStatus)),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
                         Text(inv.invoiceNumber,
                             style: GoogleFonts.poppins(
                                 fontSize: 13, fontWeight: FontWeight.w600)),
@@ -487,8 +545,10 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _infoRow(Icons.directions_car_outlined,
-                          '${svc.vehicleBrand ?? ''} ${svc.vehicleModel ?? ''}'.trim()),
+                      _infoRow(
+                          Icons.directions_car_outlined,
+                          '${svc.vehicleBrand ?? ''} ${svc.vehicleModel ?? ''}'
+                              .trim()),
                       if (svc.registrationNumber != null)
                         _infoRow(Icons.pin_outlined, svc.registrationNumber!),
                       _infoRow(Icons.build_outlined,
@@ -513,10 +573,12 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                     children: [
                       // Table header
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
                         decoration: const BoxDecoration(
                           color: Color(0xFFF8F8F8),
-                          borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+                          borderRadius:
+                              BorderRadius.vertical(top: Radius.circular(12)),
                         ),
                         child: Row(
                           children: [
@@ -524,12 +586,14 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                                 flex: 4,
                                 child: Text('Item',
                                     style: GoogleFonts.poppins(
-                                        fontSize: 12, fontWeight: FontWeight.w600))),
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600))),
                             Expanded(
                                 flex: 2,
                                 child: Text('Status',
                                     style: GoogleFonts.poppins(
-                                        fontSize: 12, fontWeight: FontWeight.w600))),
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600))),
                             Text('Qty',
                                 style: GoogleFonts.poppins(
                                     fontSize: 12, fontWeight: FontWeight.w600)),
@@ -545,12 +609,14 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                         final isLast = e.key == svc.items.length - 1;
                         final amount = i.quantity * i.cost;
                         return Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
                           decoration: BoxDecoration(
                             border: isLast
                                 ? null
                                 : const Border(
-                                    bottom: BorderSide(color: Color(0xFFF0F0F0))),
+                                    bottom:
+                                        BorderSide(color: Color(0xFFF0F0F0))),
                           ),
                           child: Row(
                             children: [
@@ -561,11 +627,13 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                                   children: [
                                     Text(i.itemName,
                                         style: GoogleFonts.poppins(
-                                            fontSize: 13, fontWeight: FontWeight.w500)),
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w500)),
                                     Text(
                                       '₹${i.cost.toStringAsFixed(0)} × ${i.quantity}',
                                       style: GoogleFonts.poppins(
-                                          fontSize: 11, color: const Color(0xFF9E9E9E)),
+                                          fontSize: 11,
+                                          color: const Color(0xFF9E9E9E)),
                                     ),
                                     if (i.notes != null && i.notes!.isNotEmpty)
                                       Text(i.notes!,
@@ -581,7 +649,8 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 6, vertical: 2),
                                   decoration: BoxDecoration(
-                                    color: _statusColor(i.status).withOpacity(0.1),
+                                    color:
+                                        _statusColor(i.status).withOpacity(0.1),
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(i.status,
@@ -593,10 +662,13 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                               ),
                               Text('${i.quantity}',
                                   style: GoogleFonts.poppins(
-                                      fontSize: 12, color: const Color(0xFF7A7A7A))),
+                                      fontSize: 12,
+                                      color: const Color(0xFF7A7A7A))),
                               const SizedBox(width: 12),
                               Text(
-                                amount > 0 ? '₹${amount.toStringAsFixed(0)}' : '—',
+                                amount > 0
+                                    ? '₹${amount.toStringAsFixed(0)}'
+                                    : '—',
                                 style: GoogleFonts.poppins(
                                     fontSize: 13, fontWeight: FontWeight.w500),
                               ),
@@ -615,7 +687,8 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
               _card(
                 child: Column(
                   children: [
-                    _costRow('Items Subtotal', '₹${inv.itemsCost.toStringAsFixed(0)}'),
+                    _costRow('Items Subtotal',
+                        '₹${inv.itemsCost.toStringAsFixed(0)}'),
                     const SizedBox(height: 8),
                     _costRow('Labour', '₹${inv.labourCost.toStringAsFixed(0)}'),
                     if (inv.discountAmount > 0) ...[
@@ -631,6 +704,17 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                     const Divider(height: 20),
                     _costRow('TOTAL', '₹${inv.totalCost.toStringAsFixed(0)}',
                         bold: true, large: true),
+                    const SizedBox(height: 8),
+                    _costRow('Amount Received', '₹${inv.amountReceived.toStringAsFixed(0)}'),
+                    const SizedBox(height: 4),
+                    _costRow(
+                      'Balance Due',
+                      '₹${(inv.totalCost - inv.amountReceived).clamp(0, double.infinity).toStringAsFixed(0)}',
+                      bold: true,
+                      color: (inv.totalCost - inv.amountReceived) > 0
+                          ? const Color(0xFFE53935)
+                          : const Color(0xFF2F9E56),
+                    ),
                   ],
                 ),
               ),
@@ -715,7 +799,8 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0xFFE8E8E8)),
         boxShadow: const [
-          BoxShadow(color: Color(0x08000000), blurRadius: 8, offset: Offset(0, 2))
+          BoxShadow(
+              color: Color(0x08000000), blurRadius: 8, offset: Offset(0, 2))
         ],
       ),
       child: child,
@@ -769,12 +854,18 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
 
   Color _statusColor(String status) {
     switch (status) {
-      case 'Changed': return const Color(0xFF2F7DE1);
-      case 'Replaced': return const Color(0xFF7B61FF);
-      case 'Repaired': return const Color(0xFFDA8A1D);
-      case 'Good': return const Color(0xFF2F9E56);
-      case 'Needs Attention': return Colors.red;
-      default: return Colors.grey;
+      case 'Changed':
+        return const Color(0xFF2F7DE1);
+      case 'Replaced':
+        return const Color(0xFF7B61FF);
+      case 'Repaired':
+        return const Color(0xFFDA8A1D);
+      case 'Good':
+        return const Color(0xFF2F9E56);
+      case 'Needs Attention':
+        return Colors.red;
+      default:
+        return Colors.grey;
     }
   }
 }

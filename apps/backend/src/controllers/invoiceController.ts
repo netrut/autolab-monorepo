@@ -60,12 +60,13 @@ export const invoiceController = {
       const itemsCost = service.items.reduce(
         (sum, i) => sum + Number(i.cost ?? 0) * (i.quantity ?? 1), 0
       );
-      const labourCost   = Number(service.labour_cost ?? 0);
+      const labourCost     = Number(service.labour_cost ?? 0);
       const discountType   = service.discount_type ?? 'amount';
       const discountValue  = Number(service.discount_value ?? 0);
       const discountAmount = Number(service.discount_amount ?? 0);
       const totalCost      = Number(service.total_cost ?? 0);
       const paymentStatus  = service.payment_status ?? 'unpaid';
+      const amountReceived = Number((service as any).amount_received ?? 0);
 
       // If invoice already exists — update it as a fresh snapshot
       const existing = await prisma.invoice.findUnique({ where: { service_id } });
@@ -73,14 +74,15 @@ export const invoiceController = {
         const updated = await prisma.invoice.update({
           where: { service_id },
           data: {
-            items_cost:      new Prisma.Decimal(itemsCost),
-            labour_cost:     new Prisma.Decimal(labourCost),
-            discount_type:   discountType,
-            discount_value:  new Prisma.Decimal(discountValue),
-            discount_amount: new Prisma.Decimal(discountAmount),
-            payment_status:  paymentStatus,
-            total_cost:      new Prisma.Decimal(totalCost),
-            footer_text:     footer_text ?? existing.footer_text,
+            items_cost:       new Prisma.Decimal(itemsCost),
+            labour_cost:      new Prisma.Decimal(labourCost),
+            discount_type:    discountType,
+            discount_value:   new Prisma.Decimal(discountValue),
+            discount_amount:  new Prisma.Decimal(discountAmount),
+            payment_status:   paymentStatus,
+            amount_received:  new Prisma.Decimal(amountReceived),
+            total_cost:       new Prisma.Decimal(totalCost),
+            footer_text:      footer_text ?? existing.footer_text,
           },
           include: INVOICE_INCLUDE,
         });
@@ -111,9 +113,10 @@ export const invoiceController = {
           discount_type:   discountType,
           discount_value:  new Prisma.Decimal(discountValue),
           discount_amount: new Prisma.Decimal(discountAmount),
-          payment_status:  paymentStatus,
-          total_cost:      new Prisma.Decimal(totalCost),
-          footer_text:     footer_text ?? null,
+          payment_status:   paymentStatus,
+          amount_received:  new Prisma.Decimal(amountReceived),
+          total_cost:       new Prisma.Decimal(totalCost),
+          footer_text:      footer_text ?? null,
         },
         include: INVOICE_INCLUDE,
       });

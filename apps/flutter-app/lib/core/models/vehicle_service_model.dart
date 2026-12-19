@@ -14,6 +14,7 @@ class VehicleServiceModel {
   final double discountValue;
   final double discountAmount;
   final String paymentStatus;
+  final double amountReceived;
   final String? notes;
   final String status;
   final DateTime? createdAt;
@@ -38,6 +39,7 @@ class VehicleServiceModel {
     this.discountValue = 0,
     this.discountAmount = 0,
     this.paymentStatus = 'unpaid',
+    this.amountReceived = 0,
     this.notes,
     required this.status,
     this.createdAt,
@@ -67,6 +69,7 @@ class VehicleServiceModel {
       discountValue: double.tryParse(json['discount_value']?.toString() ?? '0') ?? 0,
       discountAmount: double.tryParse(json['discount_amount']?.toString() ?? '0') ?? 0,
       paymentStatus: json['payment_status'] as String? ?? 'unpaid',
+      amountReceived: double.tryParse(json['amount_received']?.toString() ?? '0') ?? 0,
       notes: json['notes'] as String?,
       status: json['status'] as String? ?? 'completed',
       createdAt: json['created_at'] != null

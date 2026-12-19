@@ -36,10 +36,10 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
   final _notesCtrl = TextEditingController();
   String _status = 'completed';
 
-  // Discount + payment status
+  // Discount
   String _discountType = 'amount'; // 'amount' | 'percent'
   final _discountCtrl = TextEditingController(text: '0');
-  String _paymentStatus = 'unpaid';
+  final _amountReceivedCtrl = TextEditingController(text: '0');
 
   // Dynamic items
   final List<ServiceItemInput> _items = [];
@@ -111,7 +111,7 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
         _status = record.status;
         _discountType = record.discountType;
         _discountCtrl.text = record.discountValue > 0 ? record.discountValue.toStringAsFixed(0) : '0';
-        _paymentStatus = record.paymentStatus;
+        _amountReceivedCtrl.text = record.amountReceived > 0 ? record.amountReceived.toStringAsFixed(0) : '0';
         _items.addAll(record.items.map((i) => ServiceItemInput(
               itemName: i.itemName,
               status: i.status,
@@ -136,6 +136,8 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
         : _discountValue;
   }
   double get _totalCost => (_itemsTotal + _labourCost - _discountAmount).clamp(0, double.infinity);
+  double get _amountReceived => double.tryParse(_amountReceivedCtrl.text) ?? 0;
+  double get _balanceDue => (_totalCost - _amountReceived).clamp(0, double.infinity);
 
   @override
   void dispose() {
@@ -143,6 +145,7 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
     _labourCostCtrl.dispose();
     _notesCtrl.dispose();
     _discountCtrl.dispose();
+    _amountReceivedCtrl.dispose();
     super.dispose();
   }
 
@@ -162,7 +165,7 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
       'labour_cost': _labourCost,
       'discount_type': _discountType,
       'discount_value': _discountValue,
-      'payment_status': _paymentStatus,
+      'amount_received': _amountReceived,
       'notes': _notesCtrl.text,
       'status': status,
       if (_centreId != null) 'service_center_id': _centreId,
@@ -972,32 +975,6 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
               style: GoogleFonts.poppins(fontSize: 11, color: const Color(0xFFE53935)),
             ),
           ],
-          const SizedBox(height: 12),
-          const Divider(height: 1),
-          const SizedBox(height: 12),
-          // Payment Status
-          Text('Payment Status', style: GoogleFonts.poppins(fontSize: 13, color: Colors.grey[700])),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            children: ['paid', 'unpaid', 'partial'].map((s) {
-              final selected = _paymentStatus == s;
-              final color = _paymentColor(s);
-              return ChoiceChip(
-                label: Text(
-                  s[0].toUpperCase() + s.substring(1),
-                  style: GoogleFonts.poppins(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: selected ? Colors.white : Colors.black87,
-                  ),
-                ),
-                selected: selected,
-                selectedColor: color,
-                onSelected: (_) => setState(() => _paymentStatus = s),
-              );
-            }).toList(),
-          ),
           const Divider(height: 24),
           // Total
           Row(
@@ -1007,16 +984,43 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
               Text('₹${_totalCost.toStringAsFixed(0)}', style: GoogleFonts.poppins(fontSize: 15, fontWeight: FontWeight.w700, color: const Color(0xFF1F1F1F))),
             ],
           ),
+          const SizedBox(height: 12),
+          const Divider(height: 1),
+          const SizedBox(height: 12),
+          // Amount Received
+          Row(
+            children: [
+              Text('Amount Received', style: GoogleFonts.poppins(fontSize: 13, color: Colors.grey[700])),
+              const Spacer(),
+              SizedBox(
+                width: 120,
+                child: TextField(
+                  controller: _amountReceivedCtrl,
+                  keyboardType: TextInputType.number,
+                  textAlign: TextAlign.right,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    prefixText: '₹',
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
+                  ),
+                  style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          // Balance Due
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Balance Due', style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w700, color: _balanceDue > 0 ? const Color(0xFFE53935) : const Color(0xFF2F9E56))),
+              Text('₹${_balanceDue.toStringAsFixed(0)}', style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w700, color: _balanceDue > 0 ? const Color(0xFFE53935) : const Color(0xFF2F9E56))),
+            ],
+          ),
         ],
       ),
     );
-  }
-
-  Color _paymentColor(String status) {
-    switch (status) {
-      case 'paid': return const Color(0xFF2F9E56);
-      case 'partial': return const Color(0xFFDA8A1D);
-      default: return const Color(0xFFE53935);
-    }
   }
 }

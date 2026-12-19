@@ -170,7 +170,7 @@ export const vehicleServiceController = {
       const {
         vehicle_id, service_date, next_service_date, odometer_km,
         service_type, labour_cost, notes, status, items, service_center_id,
-        discount_type, discount_value, payment_status,
+        discount_type, discount_value, payment_status, amount_received,
       } = req.body;
 
       const userId = req.user?.userId ?? req.body.user_id;
@@ -205,6 +205,7 @@ export const vehicleServiceController = {
           discount_value: new Prisma.Decimal(discVal),
           discount_amount: new Prisma.Decimal(discAmt),
           payment_status: payment_status ?? 'unpaid',
+          amount_received: new Prisma.Decimal(Number(amount_received) || 0),
           total_cost: new Prisma.Decimal(totalCost),
           notes: notes ?? null,
           status: status ?? 'completed',
@@ -250,7 +251,7 @@ export const vehicleServiceController = {
       const {
         service_date, next_service_date, odometer_km, service_type,
         labour_cost, notes, status, items, service_center_id,
-        discount_type, discount_value, payment_status,
+        discount_type, discount_value, payment_status, amount_received,
       } = req.body;
 
       const existing = await prisma.vehicleService.findUnique({ where: { id } });
@@ -283,6 +284,7 @@ export const vehicleServiceController = {
           discount_value: new Prisma.Decimal(discVal),
           discount_amount: new Prisma.Decimal(discAmt),
           payment_status: payment_status ?? existing.payment_status,
+          amount_received: amount_received !== undefined ? new Prisma.Decimal(Number(amount_received)) : undefined,
           total_cost: new Prisma.Decimal(totalCost),
           notes: notes ?? null,
           status: status ?? undefined,

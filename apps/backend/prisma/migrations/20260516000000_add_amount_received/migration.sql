@@ -1,0 +1,2 @@
+ALTER TABLE "vehicle_services" ADD COLUMN IF NOT EXISTS "amount_received" DECIMAL(10,2) DEFAULT 0;
+ALTER TABLE "invoices" ADD COLUMN IF NOT EXISTS "amount_received" DECIMAL(10,2) DEFAULT 0;
