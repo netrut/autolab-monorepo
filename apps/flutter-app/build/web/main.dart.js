@@ -54529,7 +54529,7 @@ b=e+" "+d+c}else b=""
 i=b
 h="https://autolab-website.vercel.app/invoice/"+l.a+"/"
 g=A.mk(2,"\ud83d\udd27 *Service Invoice \u2014 "+j.bu("service_centre_name")+"*\n\n\ud83d\udccb Invoice: "+l.f+"\n\ud83d\ude97 Vehicle: "+A.p(i)+"\n\ud83d\udcc5 Date: "+A.hQ("dd MMM yyyy").hh(l.r)+"\n\ud83d\udcb0 Total: \u20b9"+B.n.aa(l.w,0)+"\n\n\ud83d\udd17 View Invoice: "+A.p(h)+"\n\n"+j.bu("invoice_footer_text"),B.aT,!1)
-f=A.dP("https://wa.me/?text="+A.p(g),0,null)
+f=A.dP("https://api.whatsapp.com/send/?text="+A.p(g),0,null)
 s=9
 return A.t(A.R6(f),$async$yQ)
 case 9:s=a0?6:8
