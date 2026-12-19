@@ -89,6 +89,22 @@ class VehicleProvider extends ChangeNotifier {
     }
   }
 
+  // OPTION-B: Links an existing vehicle to the current user's account directly,
+  // without owner approval. Calls POST /api/vehicles/:id/link on backend.
+  // To revert: delete this method, the backend linkToUser controller method,
+  // and the POST /:id/link route. Also remove the button in add_vehicle_screen.dart.
+  Future<bool> linkVehicle(String vehicleId) async {
+    try {
+      await _api.post('/api/vehicles/$vehicleId/link');
+      await fetchVehicles(); // refresh list so new mapping appears
+      return true;
+    } catch (e) {
+      _error = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
   /// Fetch a single vehicle by id (used for edit pre-fill).
   Future<VehicleModel?> fetchById(String id) async {
     // Check local cache first

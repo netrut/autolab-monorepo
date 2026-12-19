@@ -73,7 +73,39 @@ apk update on website so anyone can download
 # Note
 *Note: do not change anything other then this requirement and do it will minimum code change
 
-========
+---
+
+# OPTION-B: Vehicle Direct Link (Bypass Owner Approval)
+
+## What it does
+Service centre can add an existing vehicle directly to their account without waiting for owner approval.
+A new green **"Add to My Account"** button appears alongside the commented-out "Send Request to Owner" button.
+
+## Files changed
+- `apps/backend/src/controllers/vehicleController.ts` — added `linkToUser` method
+- `apps/backend/src/routes/vehicles.routes.ts` — added `POST /:id/link` route
+- `apps/flutter-app/lib/core/providers/vehicle_provider.dart` — added `linkVehicle()` method
+- `apps/flutter-app/lib/features/vehicles/screens/add_vehicle_screen.dart` — added "Add to My Account" button, commented out "Send Request to Owner" button
+
+## To revert back to original owner-approval flow
+1. `vehicleController.ts` — delete the `linkToUser` method (marked `// OPTION-B`)
+2. `vehicles.routes.ts` — delete the `router.post("/:id/link", ...)` line (marked `// OPTION-B`)
+3. `vehicle_provider.dart` — delete the `linkVehicle()` method (marked `// OPTION-B`)
+4. `add_vehicle_screen.dart` — uncomment the "Send Request to Owner" button block, delete the "Add to My Account" button + `SizedBox(height: 8)` above it (both marked `// OPTION-B`)
+
+## Git push for this feature
+```bash
+git add apps/backend/src/controllers/vehicleController.ts
+git add apps/backend/src/routes/vehicles.routes.ts
+git add apps/flutter-app/lib/core/providers/vehicle_provider.dart
+git add apps/flutter-app/lib/features/vehicles/screens/add_vehicle_screen.dart
+git add README.md
+git commit -m "feat: OPTION-B add vehicle direct link bypass owner approval"
+git push origin main
+```
+
+---
+
 
 A Flutter mobile application project for cross-platform development.
 
@@ -167,3 +199,5 @@ export PATH="/Users/developer/Library/Android/sdk/platform-tools:$PATH" && cd /U
 ```bash
 flutter build apk --release
 flutter build apk --release --dart-define=API_URL=https://autolab-api.vercel.app
+
+

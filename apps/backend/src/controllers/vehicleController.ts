@@ -113,6 +113,26 @@ export const vehicleController = {
     }
   },
 
+  // OPTION-B: Direct vehicle-to-user mapping without owner approval.
+  // Used by service centres to add an existing vehicle to their account.
+  // To revert: delete this method and the POST /:id/link route in vehicles.routes.ts.
+  async linkToUser(req: AuthRequest, res: Response) {
+    try {
+      const vehicle = await prisma.vehicle.findUnique({ where: { id: req.params.id } });
+      if (!vehicle) return res.status(404).json({ error: 'Vehicle not found' });
+
+      await prisma.vehicleUserMap.upsert({
+        where: { vehicle_id_user_id: { vehicle_id: req.params.id, user_id: req.user!.userId } },
+        create: { vehicle_id: req.params.id, user_id: req.user!.userId, role: 'user' },
+        update: { role: 'user' },
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: 'Failed to link vehicle' });
+    }
+  },
+
   async remove(req: AuthRequest, res: Response) {
     try {
       const existing = await prisma.vehicle.findUnique({ where: { id: req.params.id } });

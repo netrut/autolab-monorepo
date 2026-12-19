@@ -39,8 +39,8 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
   bool _regLookupLoading = false;
   bool _regExists = false;
   bool _showFields = false;
-  String? _existingVehicleId;  // id of the already-registered vehicle
-  String? _ownerId;            // owner's user_id for sending request
+  String? _existingVehicleId; // id of the already-registered vehicle
+  String? _ownerId; // owner's user_id for sending request
 
   bool get _isEditMode => widget.vehicleId != null;
 
@@ -89,10 +89,16 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
   Future<void> _onRegBlur() async {
     final reg = _regCtrl.text.trim();
     if (reg.isEmpty) {
-      setState(() { _showFields = false; _regExists = false; });
+      setState(() {
+        _showFields = false;
+        _regExists = false;
+      });
       return;
     }
-    setState(() { _regLookupLoading = true; _regExists = false; });
+    setState(() {
+      _regLookupLoading = true;
+      _regExists = false;
+    });
     final result = await context.read<VehicleProvider>().lookupByReg(reg);
     if (!mounted) return;
     setState(() {
@@ -195,14 +201,14 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
                               height: 20,
                               child: Padding(
                                 padding: EdgeInsets.all(12),
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
                               ),
                             )
                           : _isEditMode
                               ? null
                               : IconButton(
-                                  icon: const Icon(
-                                      Icons.search_rounded,
+                                  icon: const Icon(Icons.search_rounded,
                                       color: Color(0xFF2F7DE1)),
                                   tooltip: 'Search registration number',
                                   onPressed: _onRegBlur,
@@ -239,36 +245,73 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
                           const SizedBox(height: 6),
                           Text(
                             'This registration number is already in the system. '
-                            'You can request access from the owner.',
+                            // 'You can request access from the owner.'
+                            ,
                             style: GoogleFonts.poppins(
                                 fontSize: 12, color: const Color(0xFF7A5C00)),
                           ),
-                          const SizedBox(height: 10),
+                          // uncomment the below lines to show Owner request button.
+                          // const SizedBox(height: 10),
+                          // OutlinedButton.icon(
+                          // onPressed: () async {
+                          //   if (_existingVehicleId == null ||
+                          //       _ownerId == null) {
+                          //     ScaffoldMessenger.of(context).showSnackBar(
+                          //         const SnackBar(
+                          //             content: Text(
+                          //                 'Could not find vehicle owner')));
+                          //     return;
+                          //   }
+                          //   final ok = await context
+                          //       .read<RequestProvider>()
+                          //       .sendVehicleAccessRequest(
+                          //         vehicleId: _existingVehicleId!,
+                          //         toUserId: _ownerId!,
+                          //       );
+                          //   if (!mounted) return;
+                          //   ScaffoldMessenger.of(context)
+                          //       .showSnackBar(SnackBar(
+                          //     content: Text(ok
+                          //         ? 'Request sent to owner!'
+                          //         : 'Failed to send request'),
+                          //   ));
+                          // },
+                          // icon: const Icon(Icons.send_outlined, size: 16),
+                          // label: const Text('Send Request to Owner'),
+                          // label: const Text(''),
+                          // style: OutlinedButton.styleFrom(
+                          //   foregroundColor: const Color(0xFF7A5C00),
+                          //   side: const BorderSide(color: Color(0xFFB8860B)),
+                          //   shape: RoundedRectangleBorder(
+                          //       borderRadius: BorderRadius.circular(8)),
+                          // ),
+                          // ),
+                          const SizedBox(height: 8),
+                          // OPTION-B: Bypasses owner approval — directly maps vehicle
+                          // to current user via POST /api/vehicles/:id/link.
+                          // To revert: delete this button + SizedBox(height:8) above it.
                           OutlinedButton.icon(
                             onPressed: () async {
-                              if (_existingVehicleId == null || _ownerId == null) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Could not find vehicle owner')));
-                                return;
-                              }
+                              if (_existingVehicleId == null) return;
                               final ok = await context
-                                  .read<RequestProvider>()
-                                  .sendVehicleAccessRequest(
-                                    vehicleId: _existingVehicleId!,
-                                    toUserId: _ownerId!,
-                                  );
+                                  .read<VehicleProvider>()
+                                  .linkVehicle(_existingVehicleId!);
                               if (!mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                                content: Text(ok
-                                    ? 'Request sent to owner!'
-                                    : 'Failed to send request'),
-                              ));
+                              if (ok) {
+                                context.pop();
+                              } else {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                        content:
+                                            Text('Failed to add vehicle')));
+                              }
                             },
-                            icon: const Icon(Icons.send_outlined, size: 16),
-                            label: const Text('Send Request to Owner'),
+                            icon:
+                                const Icon(Icons.add_circle_outline, size: 16),
+                            label: const Text('Add to My Account'),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF7A5C00),
-                              side: const BorderSide(color: Color(0xFFB8860B)),
+                              foregroundColor: const Color(0xFF1B5E20),
+                              side: const BorderSide(color: Color(0xFF388E3C)),
                               shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(8)),
                             ),
@@ -286,11 +329,9 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
                       controller: _brandCtrl,
                       label: 'Brand',
                       hint: 'e.g. Maruti, Honda',
-                      suggestions: provider.vehicles
-                          .map((v) => v.brand)
-                          .toSet()
-                          .toList()
-                        ..sort(),
+                      suggestions:
+                          provider.vehicles.map((v) => v.brand).toSet().toList()
+                            ..sort(),
                       validator: (v) =>
                           v == null || v.isEmpty ? 'Brand is required' : null,
                     ),
@@ -392,8 +433,8 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
       initialValue: TextEditingValue(text: controller.text),
       optionsBuilder: (value) {
         if (value.text.isEmpty) return suggestions;
-        return suggestions.where(
-            (s) => s.toLowerCase().contains(value.text.toLowerCase()));
+        return suggestions
+            .where((s) => s.toLowerCase().contains(value.text.toLowerCase()));
       },
       onSelected: (val) => controller.text = val,
       fieldViewBuilder: (ctx, ctrl, focusNode, onSubmit) {
@@ -513,9 +554,8 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
           borderSide: const BorderSide(color: Color(0xFFE0E3E7)),
         ),
       ),
-      items: items
-          .map((e) => DropdownMenuItem(value: e, child: Text(e)))
-          .toList(),
+      items:
+          items.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
       onChanged: onChanged,
     );
   }
