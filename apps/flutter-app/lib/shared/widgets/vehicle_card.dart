@@ -275,10 +275,10 @@ class VehicleCard extends StatelessWidget {
                                 fontWeight: FontWeight.w600,
                                 color: style.text)),
                       ),
-                      if (lastServiceDate != null) ...[
+                      if (nextServiceDate != null) ...[
                         const SizedBox(width: 6),
                         Text(
-                          DateFormat('dd MMM yy').format(lastServiceDate!),
+                          DateFormat('dd MMM yy').format(nextServiceDate!),
                           style: GoogleFonts.poppins(
                               fontSize: 10, color: const Color(0xFF9E9E9E)),
                         ),
